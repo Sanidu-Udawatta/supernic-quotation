@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Plus, Trash2, Download, ArrowLeft, Loader2 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -22,8 +22,32 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
     });
 
     const [isExporting, setIsExporting] = useState(false);
+    const [scale, setScale] = useState(1);
     const printRef = useRef<HTMLDivElement>(null);
+    const containerRef = useRef<HTMLDivElement>(null);
 
+    useEffect(() => {
+        const handleResize = () => {
+            if (containerRef.current) {
+                const parentWidth = containerRef.current.offsetWidth;
+                const a4Width = 794; // approx 210mm @ 96dpi
+                // Scale down if parent is smaller than A4, ensuring some padding (32px)
+                // On mobile, parentWidth might be small (e.g. 360px).
+                // We typically wan't to fit it.
+                // Maximum scale is 1 (don't scale up on huge screens)
+                const newScale = Math.min(1, (parentWidth - 32) / a4Width);
+                setScale(Math.max(0.1, newScale)); // Minimum scale safety
+            }
+        };
+
+        // Initial calculation
+        handleResize();
+
+        window.addEventListener('resize', handleResize);
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
+
+    console.log({scale})
     const getLogo = () => {
         switch (type) {
             case 'supernic': return supernicLogo;
@@ -131,7 +155,7 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
 
         } catch (error) {
             console.error('Error generating PDF:', error);
-            alert(`Failed to generate PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            alert(`Failed to generate PDF: ${error instanceof Error ? error.message : 'Unknown error'} `);
         } finally {
             setIsExporting(false);
         }
@@ -272,11 +296,14 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                 </div>
 
                 {/* Paper Preview */}
-                <div className="flex-shrink-0">
+                <div className="flex-shrink-0 w-full lg:w-auto flex justify-center overflow-hidden pb-8" ref={containerRef}>
                     <div
                         ref={printRef}
-                        className="a4-page shadow-2xl origin-top transition-transform duration-500"
-                        style={{ transform: 'scale(1)' }}
+                        className="a4-page shadow-2xl origin-top transition-transform duration-300"
+                        style={{
+                            // transform: `scale(${scale})`,
+                            // marginBottom: `-${(1 - scale) * 297}mm` // Correct usage of units for margin adjustment
+                        }}
                     >
                         {/* Letterhead */}
                         <div className="mb-6">
