@@ -418,15 +418,16 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                             <tbody>
                                 {data.items.map((item, index) => (
                                     <tr key={item.id} className="border-b border-[#f3f4f6]">
-                                        <td className="py-1 px-2 text-[14px] align-top">{String(index + 1).padStart(2, '0')}.</td>
-                                        <td className="py-1 px-2 text-[14px] align-top whitespace-pre-wrap">{item.description}</td>
-                                        <td className="py-1 px-2 text-[14px] align-top text-center">{item.quantity}</td>
-                                        <td className="py-1 px-2 text-[14px] align-top text-right">
+                                        <td className="pb-2 px-2 text-[14px] align-top">{String(index + 1).padStart(2, '0')}.</td>
+                                        <td className="pb-2 px-2 text-[14px] align-top whitespace-pre-wrap">{item.description}</td>
+                                        <td className="pb-2 px-2 text-[14px] align-top text-center">{item.quantity}</td>
+                                        <td className="pb-2 px-2 text-[14px] align-top text-right">
                                             Rs: {item.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
-                                        <td className="py-1 px-2 text-[14px] align-top text-right">
+                                        <td className="pb-2 px-2 text-[14px] align-top text-right">
                                             Rs: {(item.quantity * item.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
+
                                     </tr>
                                 ))}
                             </tbody>
@@ -455,7 +456,7 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                             </div>
                         </div>
                         <div className="absolute bottom-2 left-[20px] w-[750px] text-center border-t-2 border-[#d1d5db]">
-                            <p className="text-[#fffff] text-sm  tracking-wide opacity-75">Crafting Sound, Delivering Excellence</p>
+                            <p className="text-[#fffff] text-[12px]  tracking-wide opacity-75">Crafting Sound, Delivering Excellence</p>
                         </div>
                     </div>
                 </div>
