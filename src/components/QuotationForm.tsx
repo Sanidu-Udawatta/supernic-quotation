@@ -47,7 +47,7 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
-    console.log({scale})
+    console.log({ scale })
     const getLogo = () => {
         switch (type) {
             case 'supernic': return supernicLogo;
@@ -99,63 +99,152 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
         try {
             await document.fonts.ready;
 
-            // Create a clone to ensure we capture exactly what is seen
-            const element = printRef.current;
-            const clone = element.cloneNode(true) as HTMLElement;
+            // Constants for A4 @ 96 DPI (approx)
+            // We use a specific width 794px for the capture container to match A4 width
+            const ITEM_PAGE_HEIGHT_LIMIT = 1000; // Leave space for footer (approx 260mm)
 
-            // Reset transforms that might affect capture
-            clone.style.transform = 'none';
-            clone.style.boxShadow = 'none';
-            clone.style.margin = '0';
+            // 1. Prepare Content for Splitting
+            const originalElement = printRef.current;
+            const contentClone = originalElement.cloneNode(true) as HTMLElement;
 
-            // Enforce A4 dimensions on the clone
-            clone.style.width = '210mm';
-            clone.style.minHeight = '297mm';
-            clone.style.height = 'auto';
-            clone.style.backgroundColor = 'white';
+            // Clean up the clone for processing
+            contentClone.style.transform = 'none';
+            contentClone.style.boxShadow = 'none';
+            contentClone.style.margin = '0';
+            contentClone.style.width = '794px'; // Fixed A4 pixel width
+            contentClone.style.minHeight = '1123px'; // A4 pixel height
+            contentClone.style.height = 'auto';
+            contentClone.style.backgroundColor = 'white';
 
-            // Create a wrapper to hold the clone off-screen
-            const wrapper = document.createElement('div');
-            wrapper.style.position = 'fixed';
-            wrapper.style.top = '-10000px';
-            wrapper.style.left = '-10000px';
-            wrapper.style.zIndex = '-1000';
-            wrapper.appendChild(clone);
-            document.body.appendChild(wrapper);
+            // Remove footer from flow (we draw it manually)
+            const footer = contentClone.querySelector('.footer-slogan');
+            if (footer) footer.remove();
 
-            // Wait for images and layout
-            await new Promise(resolve => setTimeout(resolve, 100));
+            // Create a staging area off-screen
+            const staging = document.createElement('div');
+            staging.style.position = 'absolute';
+            staging.style.top = '-10000px';
+            staging.style.left = '-10000px';
+            staging.style.width = '794px';
+            staging.appendChild(contentClone);
+            document.body.appendChild(staging);
 
-            // Use html2canvas to capture the exact visual state
-            // This is the most reliable way to preserve complex CSS layouts and fonts exactly as they appear
-            const canvas = await html2canvas(clone, {
-                scale: 4, // Higher scale for better quality (4x standard resolution)
-                useCORS: true,
-                logging: false,
-                backgroundColor: '#ffffff',
-                windowWidth: 794, // 210mm @ 96 DPI
-            });
+            // 2. Identify Table and Rows
+            const tableBody = contentClone.querySelector('tbody');
+            const tableRows = Array.from(tableBody?.children || []);
+            const tableHeader = contentClone.querySelector('thead');
+            const tableFooter = contentClone.querySelector('tfoot'); // Grand Total
 
-            document.body.removeChild(wrapper);
+            // 3. Logic to split pages
+            const pages = [];
 
-            // Use JPEG with high quality to balance size and clarity, or PNG for lossless
-            const imgData = canvas.toDataURL('image/jpeg', 1.0);
+            // Page 1 is the initial clone, but we might need to strip rows
+            // We'll treat 'contentClone' as the container for Page 1
+            pages.push(contentClone);
+
+            // Check if we need to split
+            // We measure the top of the table body relative to the container
+            const bodyTop = tableBody?.getBoundingClientRect().top || 0;
+            const containerTop = contentClone.getBoundingClientRect().top || 0;
+            const relativeBodyTop = bodyTop - containerTop;
+
+            let currentPageHeight = relativeBodyTop;
+            let splitIndex = -1;
+
+            // Find where to split
+            for (let i = 0; i < tableRows.length; i++) {
+                const row = tableRows[i] as HTMLElement;
+                const rowHeight = row.offsetHeight;
+
+                if (currentPageHeight + rowHeight > ITEM_PAGE_HEIGHT_LIMIT) {
+                    splitIndex = i;
+                    break;
+                }
+                currentPageHeight += rowHeight;
+            }
+
+            // If we found a split point
+            if (splitIndex !== -1 && tableBody) {
+                // Determine rows for Page 2
+                const rowsForNextPage = tableRows.slice(splitIndex);
+
+                // Remove these rows (+ table footer) from Page 1
+                rowsForNextPage.forEach(row => row.remove());
+                if (tableFooter) tableFooter.remove(); // Remove Total from Page 1 if split
+
+                // --- Build Page 2 ---
+                const page2Container = document.createElement('div');
+                page2Container.className = 'a4-page'; // Use same styling class
+                page2Container.style.width = '794px';
+                page2Container.style.minHeight = '1123px';
+                page2Container.style.padding = '40px'; // Margin top for Page 2
+                page2Container.style.backgroundColor = 'white';
+                page2Container.style.position = 'relative';
+
+                // Create a new table for Page 2
+                const newTable = document.createElement('table');
+                newTable.className = 'w-full border-collapse';
+
+                // Copy Header to Page 2 for context
+                if (tableHeader) newTable.appendChild(tableHeader.cloneNode(true));
+
+                const newBody = document.createElement('tbody');
+                rowsForNextPage.forEach(row => newBody.appendChild(row)); // Move rows
+                newTable.appendChild(newBody);
+
+                // Add Total to Page 2
+                if (tableFooter) newTable.appendChild(tableFooter);
+
+                page2Container.appendChild(newTable);
+                staging.appendChild(page2Container);
+                pages.push(page2Container);
+            }
+
+            // 4. Generate PDF
             const pdf = new jsPDF({
                 orientation: 'portrait',
                 unit: 'mm',
                 format: 'a4',
-                compress: true // Enable PDF compression
+                compress: true
             });
 
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = pdf.internal.pageSize.getHeight();
+            for (let i = 0; i < pages.length; i++) {
+                const page = pages[i];
+                if (i > 0) pdf.addPage();
 
-            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+                // Wait for render
+                await new Promise(resolve => setTimeout(resolve, 50));
+
+                const canvas = await html2canvas(page, {
+                    scale: 3, // High quality
+                    useCORS: true,
+                    logging: false,
+                    backgroundColor: '#ffffff',
+                    windowWidth: 794
+                });
+
+                const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+
+                // Add the captured page content
+                pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
+
+                // Add Footer & Slogan to EVERY page
+                pdf.setDrawColor(209, 213, 219);
+                pdf.setLineWidth(0.2);
+                pdf.line(5, 285, 205, 285);
+                pdf.setFontSize(9);
+                pdf.setTextColor(100, 100, 100);
+                pdf.text("Crafting Sound, Delivering Excellence", 105, 292, { align: "center" });
+            }
+
+            document.body.removeChild(staging);
             pdf.save(`${type}_quotation_${data.date}.pdf`);
 
         } catch (error) {
             console.error('Error generating PDF:', error);
-            alert(`Failed to generate PDF: ${error instanceof Error ? error.message : 'Unknown error'} `);
+            alert(`Failed to generate PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
         } finally {
             setIsExporting(false);
         }
@@ -472,17 +561,19 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                                         </div>
                                     </td>
                                 </tr>
+                                <tr>
+                                    <td colSpan={5} className="pt-20 pb-4">
+                                        <div className="flex justify-between items-end px-2">
+                                            <div className='justify-center text-center'>
+                                                <p className="font-bold tracking-widest">.........................................</p>
+                                                <p className="text-sm mt-1 font-semibold">Yours Sincerely</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                </tr>
                             </tfoot>
                         </table>
-
-                        {/* Signature Area */}
-                        <div className="mt-20 flex justify-between items-end">
-                            <div className='justify-center text-center'>
-                                <p className="font-bold">.........................................</p>
-                                <p className="text-sm mt-1">Your Sincerely</p>
-                            </div>
-                        </div>
-                        <div className="absolute bottom-2 left-[20px] w-[750px] text-center border-t-2 border-[#d1d5db]">
+                        <div className="footer-slogan absolute bottom-2 left-[20px] w-[750px] text-center border-t-2 border-[#d1d5db]">
                             <p className="text-[#fffff] text-[12px]  tracking-wide opacity-75">Crafting Sound, Delivering Excellence</p>
                         </div>
                     </div>

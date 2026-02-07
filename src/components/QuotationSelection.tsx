@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Cpu, Speaker, Layers } from 'lucide-react';
+import { Cpu } from 'lucide-react';
 import type { QuotationType } from '../types';
 
 interface SelectionProps {
