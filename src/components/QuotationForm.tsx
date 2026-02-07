@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Plus, Trash2, Download, ArrowLeft, Loader2 } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
 import type { QuotationType, QuotationData, QuotationItem } from '../types';
 import supernicLogo from '../assets/supernic_logo.png';
 import supunLogo from '../assets/supun_logo.png';
@@ -75,40 +75,43 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
         try {
             await document.fonts.ready;
 
-            // Create a clone of the element
+            // Create a clone to ensure we capture exactly what is seen
             const element = printRef.current;
             const clone = element.cloneNode(true) as HTMLElement;
 
-            // Create a wrapper to hold the clone off-screen but fully rendered
+            // Reset transforms that might affect capture
+            clone.style.transform = 'none';
+            clone.style.boxShadow = 'none';
+            clone.style.margin = '0';
+
+            // Enforce A4 dimensions on the clone
+            clone.style.width = '210mm';
+            clone.style.minHeight = '297mm';
+            clone.style.height = 'auto';
+            clone.style.backgroundColor = 'white';
+
+            // Create a wrapper to hold the clone off-screen
             const wrapper = document.createElement('div');
-            wrapper.style.position = 'absolute';
-            wrapper.style.top = '-9999px';
-            wrapper.style.left = '-9999px';
-            wrapper.style.width = '210mm'; // Enforce A4 width
+            wrapper.style.position = 'fixed';
+            wrapper.style.top = '-10000px';
+            wrapper.style.left = '-10000px';
+            wrapper.style.zIndex = '-1000';
             wrapper.appendChild(clone);
             document.body.appendChild(wrapper);
 
-            // Ensure images in the clone are loaded (optional but good context)
-            const images = clone.getElementsByTagName('img');
-            await Promise.all(Array.from(images).map(img => {
-                if (img.complete) return Promise.resolve();
-                return new Promise(resolve => {
-                    img.onload = resolve;
-                    img.onerror = resolve;
-                });
-            }));
+            // Wait for images and layout
+            await new Promise(resolve => setTimeout(resolve, 100));
 
-            // Use html2canvas on the clone
+            // Use html2canvas to capture the exact visual state
+            // This is the most reliable way to preserve complex CSS layouts and fonts exactly as they appear
             const canvas = await html2canvas(clone, {
-                scale: 2,
+                scale: 2, // Higher scale for better quality
                 useCORS: true,
                 logging: false,
                 backgroundColor: '#ffffff',
-                width: 794, // approx 210mm in pixels at 96dpi (standard for html2canvas) - let's trust auto calc or force it
-                windowWidth: 1200 // Mock huge window
+                windowWidth: 794, // 210mm @ 96 DPI
             });
 
-            // Clean up
             document.body.removeChild(wrapper);
 
             const imgData = canvas.toDataURL('image/png');
@@ -118,15 +121,15 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                 format: 'a4'
             });
 
-            const imgProps = pdf.getImageProperties(imgData);
             const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+            const pdfHeight = pdf.internal.pageSize.getHeight();
 
             pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
             pdf.save(`${type}_quotation_${data.date}.pdf`);
+
         } catch (error) {
             console.error('Error generating PDF:', error);
-            alert('Failed to generate PDF. Please try again.');
+            alert(`Failed to generate PDF: ${error instanceof Error ? error.message : 'Unknown error'}`);
         } finally {
             setIsExporting(false);
         }
@@ -278,7 +281,7 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                             {type === 'supernic' ? (
                                 <div className="text-black font-sans">
                                     <div>
-                                        <h1 className="text-3xl font-black text-center mb-1 uppercase tracking-tight scale-y-110">
+                                        <h1 className="text-3xl font-black text-center mb-1 uppercase tracking-wide scale-y-110">
                                             Supernic Electronic & Car Stereo Centre
                                         </h1>
                                         <p className="text-[14px] font-medium text-center leading-tight mb-4">
@@ -294,7 +297,9 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                                             Tell : 034-4908437 / 034-2226547
                                         </div>
                                     </div>
-                                    <div className="w-full h-[3px] bg-black"></div>
+                                    <div className='border-b-2 mt-2 border-black'>
+
+                                    </div>
                                 </div>
                             ) : type === 'supun' ? (
                                 <div className="text-black font-sans pt-4 pl-2">
@@ -335,7 +340,7 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
 
                                 <div className="w-2/3">
                                     <div className="whitespace-pre-wrap font-serif text-[14px] leading-relaxed min-h-[80px]">
-                                        {data.receiver || <span className="text-gray-300 italic">Enter receiver details...</span>}
+                                        {data.receiver || <span className="text-[#d1d5db] italic">Enter receiver details...</span>}
                                     </div>
                                 </div>
 
@@ -350,47 +355,47 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                         {type === 'supun' && (
                             <div className="mb-8 font-sans">
                                 <div className="flex justify-between mb-8">
-                                    <div className="w-2/3 pl-4 border-l-4 border-purple-800">
-                                        <p className="text-xs text-purple-800 font-bold uppercase mb-1">Customer Details</p>
-                                        <div className="whitespace-pre-wrap text-[15px] leading-relaxed min-h-[80px] font-medium text-slate-800">
-                                            {data.receiver || <span className="text-gray-300 italic">Enter receiver details...</span>}
+                                    <div className="w-2/3 pl-4 border-l-4 border-[#6b21a8]">
+                                        <p className="text-xs text-[#6b21a8] font-bold uppercase mb-1">Customer Details</p>
+                                        <div className="whitespace-pre-wrap text-[15px] leading-relaxed min-h-[80px] font-medium text-[#1e293b]">
+                                            {data.receiver || <span className="text-[#d1d5db] italic">Enter receiver details...</span>}
                                         </div>
                                     </div>
                                     <div className="text-right">
-                                        <div className="bg-purple-100 px-4 py-2 rounded-l-lg inline-block">
-                                            <p className="text-xs text-purple-800 font-bold uppercase">Date</p>
-                                            <p className="font-bold text-[16px] text-purple-900">{data.date}</p>
+                                        <div className="bg-[#f3e8ff] px-4 py-2 rounded-l-lg inline-block">
+                                            <p className="text-xs text-[#6b21a8] font-bold uppercase">Date</p>
+                                            <p className="font-bold text-[16px] text-[#581c87]">{data.date}</p>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div className="flex items-center gap-4 mb-6">
-                                    <div className="h-px bg-purple-200 flex-grow"></div>
-                                    <h2 className="text-2xl font-black uppercase tracking-tighter text-purple-900">
+                                    <div className="h-px bg-[#e9d5ff] flex-grow"></div>
+                                    <h2 className="text-2xl font-black uppercase tracking-tighter text-[#581c87]">
                                         {data.title}
                                     </h2>
-                                    <div className="h-px bg-purple-200 flex-grow"></div>
+                                    <div className="h-px bg-[#e9d5ff] flex-grow"></div>
                                 </div>
                             </div>
                         )}
 
                         {type === 'multi' && (
                             <div className="mb-8">
-                                <div className="grid grid-cols-2 gap-8 mb-8 bg-gray-50 p-6 rounded-xl border border-gray-200">
+                                <div className="grid grid-cols-2 gap-8 mb-8 bg-[#f9fafb] p-6 rounded-xl border border-[#e5e7eb]">
                                     <div>
-                                        <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide mb-2">Issue Date</p>
+                                        <p className="text-[10px] font-bold text-[#6b7280] uppercase tracking-wide mb-2">Issue Date</p>
                                         <p className="font-mono font-bold text-[16px]">{data.date}</p>
                                     </div>
                                     <div>
-                                        <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wide mb-2">Quote For</p>
+                                        <p className="text-[10px] font-bold text-[#6b7280] uppercase tracking-wide mb-2">Quote For</p>
                                         <div className="whitespace-pre-wrap text-[14px] leading-relaxed">
-                                            {data.receiver || <span className="text-gray-400 italic">Enter receiver details...</span>}
+                                            {data.receiver || <span className="text-[#9ca3af] italic">Enter receiver details...</span>}
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="text-left border-b border-gray-300 pb-2 mb-6">
-                                    <h2 className="text-3xl font-light text-slate-700">
+                                <div className="text-left border-b border-[#d1d5db] pb-2 mb-6">
+                                    <h2 className="text-3xl font-light text-[#334155]">
                                         {data.title}
                                     </h2>
                                 </div>
@@ -410,29 +415,33 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                             </thead>
                             <tbody>
                                 {data.items.map((item, index) => (
-                                    <tr key={item.id} className="border-b border-gray-100">
+                                    <tr key={item.id} className="border-b border-[#f3f4f6]">
                                         <td className="py-1 px-2 text-[14px] align-top">{String(index + 1).padStart(2, '0')}.</td>
                                         <td className="py-1 px-2 text-[14px] align-top whitespace-pre-wrap">{item.description}</td>
                                         <td className="py-1 px-2 text-[14px] align-top text-center">{item.quantity}</td>
                                         <td className="py-1 px-2 text-[14px] align-top text-right">
-                                           Rs: {item.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            Rs: {item.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
                                         <td className="py-1 px-2 text-[14px] align-top text-right">
-                                           Rs: {(item.quantity * item.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            Rs: {(item.quantity * item.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
                             <tfoot>
-                            <tr className="border-b-1 border-black pt-10">
-                            </tr >
-                            <tr >
-                                <td colSpan={3} className="pt-4"></td>
-                                <td className="pt-4 px-2 text-right text-[14px]">Grand Total:</td>
-                                <td className="pt-4 px-2 text-right text-[14px] border-b-[3px] border-double border-black">
-                                    Rs: {calculateGrandTotal().toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                                </td>
-                            </tr>
+                                <tr>
+                                    <td colSpan={5} className="h-2"></td>
+                                </tr>
+                                <tr className='border-t-1 border-black'>
+                                    <td colSpan={3}></td>
+                                    <td className="py-2 px-2 text-right text-[14px] font-bold">Grand Total:</td>
+                                    <td className="py-2 px-2 text-right text-[14px] font-bold">
+                                        <div className="flex flex-col w-full">
+                                            <span className="pb-1">Rs: {calculateGrandTotal().toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                            <div style={{ height: '4px', borderTop: '1px solid black', borderBottom: '1px solid black' }}></div>
+                                        </div>
+                                    </td>
+                                </tr>
                             </tfoot>
                         </table>
 
@@ -443,8 +452,8 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                                 <p className="text-sm mt-1">Your Sincerely</p>
                             </div>
                         </div>
-                        <div className="absolute bottom-2 left-0 w-full text-center border-t-2 border-gray-300">
-                            <p className="text-slate-800 font-bold text-sm  tracking-wide opacity-75 mt-2">Crafting Sound, Delivering Excellence</p>
+                        <div className="absolute bottom-2 left-0 w-full text-center border-t-2 border-[#d1d5db]">
+                            <p className="text-[#1e293b] font-bold text-sm  tracking-wide opacity-75 mt-2">Crafting Sound, Delivering Excellence</p>
                         </div>
                     </div>
                 </div>

@@ -40,9 +40,15 @@ body {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
   body {
     background: none;
     padding: 0;
+    margin: 0;
   }
 
   .no-print {
@@ -52,7 +58,11 @@ body {
   .a4-page {
     margin: 0;
     box-shadow: none;
-    padding: 0;
+    padding: 10mm;
+    width: 210mm;
+    min-height: 297mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 
