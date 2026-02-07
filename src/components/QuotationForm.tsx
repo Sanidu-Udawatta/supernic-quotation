@@ -105,7 +105,7 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
             // Use html2canvas to capture the exact visual state
             // This is the most reliable way to preserve complex CSS layouts and fonts exactly as they appear
             const canvas = await html2canvas(clone, {
-                scale: 2, // Higher scale for better quality
+                scale: 4, // Higher scale for better quality (4x standard resolution)
                 useCORS: true,
                 logging: false,
                 backgroundColor: '#ffffff',
@@ -114,17 +114,19 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
 
             document.body.removeChild(wrapper);
 
-            const imgData = canvas.toDataURL('image/png');
+            // Use JPEG with high quality to balance size and clarity, or PNG for lossless
+            const imgData = canvas.toDataURL('image/jpeg', 1.0);
             const pdf = new jsPDF({
                 orientation: 'portrait',
                 unit: 'mm',
-                format: 'a4'
+                format: 'a4',
+                compress: true // Enable PDF compression
             });
 
             const pdfWidth = pdf.internal.pageSize.getWidth();
             const pdfHeight = pdf.internal.pageSize.getHeight();
 
-            pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight, undefined, 'FAST');
             pdf.save(`${type}_quotation_${data.date}.pdf`);
 
         } catch (error) {
@@ -281,7 +283,7 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                             {type === 'supernic' ? (
                                 <div className="text-black font-sans">
                                     <div>
-                                        <h1 className="text-3xl font-black text-center mb-1 uppercase tracking-wide scale-y-110">
+                                        <h1 className="text-3xl font-black text-center mb-1 uppercase tracking-wide scale-y-110 ">
                                             Supernic Electronic & Car Stereo Centre
                                         </h1>
                                         <p className="text-[14px] font-medium text-center leading-tight mb-4">
@@ -435,10 +437,10 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                                 <tr className='border-t-1 border-black'>
                                     <td colSpan={3}></td>
                                     <td className="py-2 px-2 text-right text-[14px] font-bold">Grand Total:</td>
-                                    <td className="py-2 px-2 text-right text-[14px] font-bold">
+                                    <td className="py-2  text-right text-[14px] font-bold">
                                         <div className="flex flex-col w-full">
-                                            <span className="pb-1">Rs: {calculateGrandTotal().toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                                            <div style={{ height: '4px', borderTop: '1px solid black', borderBottom: '1px solid black' }}></div>
+                                            <span className="pb-1 px-2">Rs: {calculateGrandTotal().toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                            <div style={{ height: '3px', borderTop: '1px solid black', borderBottom: '1px solid black' }}></div>
                                         </div>
                                     </td>
                                 </tr>
@@ -452,8 +454,8 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                                 <p className="text-sm mt-1">Your Sincerely</p>
                             </div>
                         </div>
-                        <div className="absolute bottom-2 left-0 w-full text-center border-t-2 border-[#d1d5db]">
-                            <p className="text-[#1e293b] font-bold text-sm  tracking-wide opacity-75 mt-2">Crafting Sound, Delivering Excellence</p>
+                        <div className="absolute bottom-2 left-[20px] w-[750px] text-center border-t-2 border-[#d1d5db]">
+                            <p className="text-[#fffff] text-sm  tracking-wide opacity-75">Crafting Sound, Delivering Excellence</p>
                         </div>
                     </div>
                 </div>
