@@ -527,8 +527,8 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                                     <th className="text-left py-3 px-2 font-bold w-12 text-[14px]">No.</th>
                                     <th className="text-left py-3 px-2 font-bold text-[14px]">Item Description</th>
                                     <th className="text-center py-3 px-2 font-bold w-16 text-[14px]">Qty</th>
-                                    <th className="text-right py-3 px-2 font-bold w-32 text-[14px]">Unit Price </th>
-                                    <th className="text-right py-3 px-2 font-bold w-32 text-[14px]">Total </th>
+                                    <th className="text-right py-3 px-2 font-bold w-32 text-[14px]">Unit Price (Rs) </th>
+                                    <th className="text-right py-3 px-2 font-bold w-32 text-[14px]">Total (Rs) </th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -538,10 +538,10 @@ const QuotationForm: React.FC<FormProps> = ({ type, onBack }) => {
                                         <td className="pb-2 px-2 text-[14px] align-top whitespace-pre-wrap">{item.description}</td>
                                         <td className="pb-2 px-2 text-[14px] align-top text-center">{item.quantity}</td>
                                         <td className="pb-2 px-2 text-[14px] align-top text-right">
-                                            Rs: {item.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            {item.unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
                                         <td className="pb-2 px-2 text-[14px] align-top text-right">
-                                            Rs: {(item.quantity * item.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            {(item.quantity * item.unitPrice).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </td>
 
                                     </tr>
